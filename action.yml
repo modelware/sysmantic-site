@@ -1,5 +1,5 @@
 name: Sysmantic Site
-description: "Publish a SysML v2 model as a site on GitHub Pages: the model by namespace, kind and pattern, each element's page, and your own pages."
+description: "Publish a SysML v2 model as a site on GitHub Pages: the model by namespace, kind and pattern, and your own pages."
 author: Modelware
 branding:
   icon: globe
