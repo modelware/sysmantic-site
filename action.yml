@@ -1,0 +1,69 @@
+name: Sysmantic Site
+description: "Publish a SysML v2 model as a site on GitHub Pages: the model by namespace, kind and pattern, each element's page, and your own pages."
+author: Modelware
+branding:
+  icon: globe
+  color: purple
+
+inputs:
+  license:
+    description: Sysmantic Professional licence key, for private repositories (public repositories on github.com are free).
+    required: false
+    default: ""
+  version:
+    description: The Sysmantic version to install (latest by default).
+    required: false
+    default: latest
+  path:
+    description: The folder of the model's workspace (where sysmantic.toml is), from the repository's root.
+    required: false
+    default: "."
+  deploy:
+    description: Whether to deploy the site to GitHub Pages; false only writes it into the folder `output`.
+    required: false
+    default: "true"
+  output:
+    description: Where to write the site's files.
+    required: false
+    default: _site
+
+outputs:
+  url:
+    description: The site's address on GitHub Pages (when deployed).
+    value: ${{ steps.deployment.outputs.page_url }}
+
+runs:
+  using: composite
+  steps:
+    - name: Install Sysmantic
+      shell: bash
+      env: { VERSION: "${{ inputs.version }}" }
+      run: |
+        if [ "$VERSION" = latest ]; then base=https://github.com/modelware/sysmantic/releases/latest/download
+        else base=https://github.com/modelware/sysmantic/releases/download/v${VERSION#v}; export SYSMANTIC_VERSION="${VERSION#v}"; fi
+        curl -fsSL "$base/install.sh" | sh
+        echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+
+    - name: Write the site
+      shell: bash
+      working-directory: ${{ inputs.path }}
+      env:
+        SYSMANTIC_LICENSE: ${{ inputs.license }}
+        OUTPUT: ${{ inputs.output }}
+      run: |
+        # A checkout dates every file alike: a notebook's rendered page (X.ipynb.html, committed
+        # beside it) is its page on the site only when no older than the notebook.
+        find . -name '*.ipynb.html' -not -path './.git/*' -exec touch {} +
+        case "$OUTPUT" in /*) out="$OUTPUT" ;; *) out="$GITHUB_WORKSPACE/$OUTPUT" ;; esac
+        sysmantic site --output "$out"
+
+    - name: Upload the site
+      if: inputs.deploy == 'true'
+      uses: actions/upload-pages-artifact@v3
+      with:
+        path: ${{ inputs.output }}
+
+    - name: Deploy the site
+      id: deployment
+      if: inputs.deploy == 'true'
+      uses: actions/deploy-pages@v4
